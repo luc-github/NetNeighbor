@@ -1,12 +1,16 @@
-# File add_headers.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File add_headers.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-29 22:45
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
-"""Add or update the standard file header in every NetNeighbor .py source file.
+"""Add or update the standard file header in NetNeighbor .py source files.
+
+By default only files that git reports as modified, staged or untracked are
+touched, so unchanged files keep the version/date of their last real change.
 
 Usage:
-    python3 tools/add_headers.py            # dry-run (shows what would change)
-    python3 tools/add_headers.py --apply    # write changes to disk
+    python3 tools/add_headers.py                  # dry-run (shows what would change)
+    python3 tools/add_headers.py --apply          # write changes to disk
+    python3 tools/add_headers.py --all --apply    # every file, changed or not
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -99,10 +104,45 @@ def _process(path: Path, apply: bool) -> str:
     return status
 
 
+def _git_changed_files() -> set[Path] | None:
+    """Modified, staged or untracked files according to git (None if git is unavailable)."""
+    try:
+        out = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all", "-z"],
+            cwd=_ROOT, capture_output=True, text=True, check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    changed: set[Path] = set()
+    entries = out.split("\0")
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        status, rel = entry[:2], entry[3:]
+        if "R" in status or "C" in status:
+            i += 1  # skip the rename/copy source path
+        if "D" in status:
+            continue
+        changed.add((_ROOT / rel).resolve())
+    return changed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Add/update NetNeighbor file headers.")
     parser.add_argument("--apply", action="store_true", help="Write changes (default: dry-run)")
+    parser.add_argument("--all", action="store_true",
+                        help="Process every file, not only those modified according to git")
     args = parser.parse_args()
+
+    only: set[Path] | None = None
+    if not args.all:
+        only = _git_changed_files()
+        if only is None:
+            print("git unavailable: nothing done (use --all to process every file).")
+            return 0
 
     counts = {"added": 0, "updated": 0, "ok": 0, "empty": 0, "error": 0}
 
@@ -116,6 +156,8 @@ def main() -> int:
                 continue
             # For root "." scan, only take direct children (not subdirs handled separately)
             if scan == "." and py.parent != project_root:
+                continue
+            if only is not None and py.resolve() not in only:
                 continue
             rel = py.relative_to(_ROOT)
             status = _process(py, args.apply)

@@ -1,5 +1,5 @@
-# File double_click_open.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File double_click_open.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-29 22:45
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Resolve LAN « Open » targets for double-click / Open menu (HTTP(S) from URLs and mDNS, then SMB → …)."""
@@ -113,10 +113,71 @@ def _device_commands_from_devices(devices: list[Device]) -> list[dict]:
     return []
 
 
-def _build_uri_from_command(scheme: str, cmd: dict, fallback_ip: str) -> str | None:
-    """Build a URI for *scheme* from a device_commands entry."""
+def _expand_command_placeholders(
+    scheme: str,
+    template: str,
+    ep_port: int,
+    host: str,
+    devices: list[Device],
+    services: list[dict],
+) -> str | None:
+    """Expand ``{url} {ip} {port} {name} {type} {category}`` in a device_commands field.
+
+    ``{url}`` is the auto-detected URI for *scheme* (port + path), or one built from the
+    host and port when nothing was detected. The result is a full URI when it contains
+    ``://``; otherwise ``scheme://`` is prepended (``{ip}:8080/admin`` → ``http://…``).
+    """
+    detected = _detected_uri_for_scheme(scheme, devices, services, host) or ""
+    det_port = urlparse(detected).port if detected else None
+    default_port = _SCHEME_DEFAULT_PORTS.get(scheme, 0)
+    port = ep_port or det_port or default_port
+    if not detected:
+        detected = f"{scheme}://{host}" if not port or port == default_port else f"{scheme}://{host}:{port}"
+        if scheme in ("http", "https", "smb", "ftp"):
+            detected += "/"
+    primary = devices[0] if devices else None
+    values = {
+        "{url}": detected,
+        "{ip_raw}": host,
+        "{ip}": host,
+        "{port}": str(port) if port else "",
+        "{name}": str(getattr(primary, "name", "") or ""),
+        "{type}": str(getattr(primary, "type", "") or ""),
+        "{category}": str(getattr(primary, "category", "") or ""),
+    }
+    out = template
+    for k, v in values.items():
+        out = out.replace(k, v)
+    out = out.strip()
+    if not out or any(c.isspace() for c in out):
+        _LOG.debug("device command %r is not a host/URL template → ignored", template)
+        return None
+    if "://" in out:
+        return out
+    if ep_port and urlparse(f"{scheme}://{out}").port is None:
+        head, sep, tail = out.partition("/")
+        out = f"{head}:{ep_port}{sep}{tail}"
+    return f"{scheme}://{out}"
+
+
+def _build_uri_from_command(
+    scheme: str,
+    cmd: dict,
+    fallback_ip: str,
+    devices: list[Device] | None = None,
+    services: list[dict] | None = None,
+) -> str | None:
+    """Build a URI for *scheme* from a device_commands entry.
+
+    The IP/Host field may be a bare host, or a template using placeholders
+    (``{url}``, ``http://{ip}:8080/admin``, ``{ip}/setup``…).
+    """
     ep_ip = str(cmd.get("ip", "")).strip()
     ep_port = int(cmd.get("port", 0) or 0)
+    if "{" in ep_ip and "}" in ep_ip:
+        return _expand_command_placeholders(
+            scheme, ep_ip, ep_port, fallback_ip, devices or [], services or []
+        )
     eff_ip = ep_ip if ep_ip else fallback_ip
     if not eff_ip:
         return None
@@ -301,7 +362,7 @@ def resolve_connect_target(
             None,
         )
         if override is not None:
-            u = _build_uri_from_command(scheme, override, host)
+            u = _build_uri_from_command(scheme, override, host, devices, services)
             if u:
                 return u
 
@@ -320,7 +381,7 @@ def resolve_connect_target(
             None,
         )
         if additional is not None:
-            u = _build_uri_from_command(scheme, additional, host)
+            u = _build_uri_from_command(scheme, additional, host, devices, services)
             if u:
                 return u
 
@@ -372,7 +433,7 @@ def resolve_all_connect_targets(
             None,
         )
         if override is not None:
-            u = _build_uri_from_command(scheme, override, host)
+            u = _build_uri_from_command(scheme, override, host, devices, services)
             if u:
                 _add(_command_label(scheme, override), u)
 
@@ -385,7 +446,7 @@ def resolve_all_connect_targets(
         # All additionals for this scheme
         for cmd in device_cmds:
             if cmd.get("scheme") == scheme and cmd.get("mode") == "additional":
-                u = _build_uri_from_command(scheme, cmd, host)
+                u = _build_uri_from_command(scheme, cmd, host, devices, services)
                 if u:
                     _add(_command_label(scheme, cmd), u)
 

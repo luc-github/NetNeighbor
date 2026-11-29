@@ -1360,3 +1360,14 @@ msgid ""
 msgstr ""
 
 
+
+#: ui/
+msgid ""
+"Override or add connection endpoints per protocol. Placeholders: {ip},"
+" {port}, {name}, {type}, {category}, {url}. For 'custom' scheme, Comma"
+"nd is the command line to run. For other schemes, Command is the host "
+"or address to open (e.g. {ip}, {url}, http://{ip}:8080/admin); Command"
+" and Port are optional."
+msgstr ""
+
+

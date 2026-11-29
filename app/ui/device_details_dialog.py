@@ -1,5 +1,5 @@
-# File device_details_dialog.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File device_details_dialog.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-29 22:45
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Device details dialog (Qt port of ``ui/device_details.py`` — core tabs)."""
@@ -528,9 +528,11 @@ class DeviceDetailsDialog(QDialog):
 
         hint = QLabel(
             _("Override or add connection endpoints per protocol. "
-              "For 'custom' scheme, enter the command template in IP/Host "
-              "({ip}, {port}, {name}, {type}, {category}, {url}). "
-              "IP/Host and Port are optional for other schemes.")
+              "Placeholders: {ip}, {port}, {name}, {type}, {category}, {url}. "
+              "For 'custom' scheme, Command is the command line to run. "
+              "For other schemes, Command is the host or address to open "
+              "(e.g. {ip}, {url}, http://{ip}:8080/admin); "
+              "Command and Port are optional.")
         )
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(mid);")
