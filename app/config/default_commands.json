@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "comment": "Per-OS defaults for Tools / External applications (scheme to command). Placeholders: {ip} {port} {name} {type} {category} {url}. A template of just {url} opens the full discovered URL (port + path) with the system default handler. localsmb:// (WNetAddConnection2) and localhttp://, localhttps:// are Windows-native pseudo-schemes opened via ShellExecute (no console flash) — append :{port} to override the port.",
+  "comment": "Per-OS defaults for Tools / External applications (scheme to command). Placeholders: {ip} {port} {name} {type} {category} {url}. A template of just {url} opens the full discovered URL (port + path) with the system default handler. localsmb:// (WNetAddConnection2) and localhttp://, localhttps:// are Windows-native pseudo-schemes opened via ShellExecute (no console flash) — append :{port} to override the port. localspotify: opens the Spotify desktop app when installed, otherwise the web player (any OS).",
   "linux": {
     "http": "xdg-open {url}",
     "https": "xdg-open {url}",
@@ -8,7 +8,8 @@
     "ftp": "nemo ftp://{ip}",
     "ssh": "x-terminal-emulator -e ssh -p {port} {ip}",
     "telnet": "x-terminal-emulator -e nc {ip} {port}",
-    "sftp": "nemo sftp://{ip}"
+    "sftp": "nemo sftp://{ip}",
+    "spotify": "localspotify:"
   },
   "darwin": {
     "http": "open {url}",
@@ -17,7 +18,8 @@
     "ftp": "open ftp://{ip}",
     "ssh": "open ssh://{ip}:{port}",
     "telnet": "open telnet://{ip}:{port}",
-    "sftp": "open sftp://{ip}"
+    "sftp": "open sftp://{ip}",
+    "spotify": "localspotify:"
   },
   "win32": {
     "http": "{url}",
@@ -26,6 +28,7 @@
     "ftp": "localftp://{ip}",
     "ssh": "cmd.exe /k ssh -p {port} {ip}",
     "telnet": "cmd.exe /k telnet {ip} {port}",
-    "sftp": "localsftp://{ip}"
+    "sftp": "localsftp://{ip}",
+    "spotify": "localspotify:"
   }
 }

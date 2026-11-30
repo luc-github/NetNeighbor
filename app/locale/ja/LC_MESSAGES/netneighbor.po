@@ -1390,3 +1390,7 @@ msgstr ""
 "{category}, "
 "{url}。「custom」スキームの場合、コマンドは実行するコマンドラインです。その他のスキームの場合、コマンドはホストまたはアドレス（例：{ip},"
 " {url}, http://{ip}:8080/admin）です。コマンドとポートはオプションです。"
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "Spotifyを開けませんでした。"

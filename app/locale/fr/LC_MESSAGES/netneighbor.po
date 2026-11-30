@@ -1420,3 +1420,7 @@ msgstr ""
 " autres schémas, la commande est l'hôte ou l'adresse à ouvrir (par exemple "
 "{ip}, {url}, http://{ip}:8080/admin) ; la commande et le port sont "
 "facultatifs."
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "Impossible d'ouvrir Spotify."

@@ -1,5 +1,5 @@
-# File connect_launcher.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File connect_launcher.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Launch resolved connect URIs: system default (empty template) or per-scheme command from preferences."""
@@ -17,7 +17,11 @@ from utils.browser import open_url
 from utils.custom_command import build_argv_from_template, spawn_custom_command_detached
 
 _LOG = logging.getLogger(__name__)
-_SCHEME_ORDER = ("http", "https", "smb", "ftp", "ssh", "telnet", "sftp")
+_SCHEME_ORDER = ("http", "https", "smb", "ftp", "ssh", "telnet", "sftp", "spotify")
+
+# Pseudo-template for the "spotify" scheme: open the Spotify desktop app when installed,
+# otherwise the web player (utils.spotify_launch). Same on every OS.
+_LOCAL_SPOTIFY_TEMPLATE = "localspotify:"
 _SCHEME_DEFAULT_PORT = {"ssh": 22, "sftp": 22, "telnet": 23, "ftp": 21, "http": 80, "https": 443}
 
 _SKIP_JSON_KEYS = frozenset({"version", "comment", "schema"})
@@ -41,6 +45,7 @@ _HARDCODED_DEFAULTS_BY_OS: dict[str, dict[str, str]] = {
         "ssh": "x-terminal-emulator -e ssh -p {port} {ip}",
         "telnet": "x-terminal-emulator -e nc {ip} {port}",
         "sftp": "nemo sftp://{ip}",
+        "spotify": _LOCAL_SPOTIFY_TEMPLATE,
     },
     "darwin": {
         "http": "open {url}",
@@ -50,6 +55,7 @@ _HARDCODED_DEFAULTS_BY_OS: dict[str, dict[str, str]] = {
         "ssh": "open ssh://{ip}:{port}",
         "telnet": "open telnet://{ip}:{port}",
         "sftp": "open sftp://{ip}",
+        "spotify": _LOCAL_SPOTIFY_TEMPLATE,
     },
     "win32": {
         # "{url}" alone opens the full discovered URL (port + path) with the
@@ -61,6 +67,7 @@ _HARDCODED_DEFAULTS_BY_OS: dict[str, dict[str, str]] = {
         "ssh": "cmd.exe /k ssh -p {port} {ip}",
         "telnet": "cmd.exe /k telnet {ip} {port}",
         "sftp": "localsftp://{ip}",
+        "spotify": _LOCAL_SPOTIFY_TEMPLATE,
     },
 }
 
@@ -223,10 +230,18 @@ def launch_connect_for_uri(
         open_url(u)
         return None
 
+    low = tmpl.lower()
+    if low.startswith(_LOCAL_SPOTIFY_TEMPLATE):
+        from utils.spotify_launch import open_spotify
+
+        _LOG.debug("open: localspotify: template → Spotify app or web player")
+        if not open_spotify():
+            return _("Could not open Spotify.")
+        return None
+
     # local* pseudo-schemes (localsmb/localhttp/localhttps) route through
     # open_url() so Windows opens them via ShellExecute/os.startfile — no
     # console window flash — while still honouring {ip}/{port} overrides.
-    low = tmpl.lower()
     for pseudo, real in _LOCAL_PSEUDO_SCHEMES.items():
         if low.startswith(pseudo + ":"):
             local_url = (

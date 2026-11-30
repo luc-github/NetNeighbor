@@ -1,5 +1,5 @@
-# File manager.py for NetNeighbor version 2.0.1
-# Internal version : 2.0.1 date: 2026-05-26 00:00
+# File manager.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Orchestrates all protocol providers and keeps a simple device cache."""
@@ -122,7 +122,7 @@ def _join_descriptor_base_and_path(base_url: str, absolute_path: str) -> str | N
     return urlunparse((p.scheme, p.netloc, path, "", "", ""))
 
 
-_VALID_COMMAND_SCHEMES = frozenset(("http", "https", "smb", "ftp", "ssh", "sftp", "telnet", "custom"))
+_VALID_COMMAND_SCHEMES = frozenset(("http", "https", "smb", "ftp", "ssh", "sftp", "telnet", "spotify", "custom"))
 # "disabled" hides the auto-detected entry of that scheme (and, for "custom", the global
 # custom command) for this device; its ip/port/label are ignored.
 _VALID_COMMAND_MODES = frozenset(("override", "additional", "disabled"))

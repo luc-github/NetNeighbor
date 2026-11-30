@@ -1,5 +1,5 @@
-# File main_window.py for NetNeighbor version 2.0.1
-# Internal version : 2.0.1 date: 2026-05-26 00:00
+# File main_window.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Main window — list & icon views (NetNeighbor 2.0)."""

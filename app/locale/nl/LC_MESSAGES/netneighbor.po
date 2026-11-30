@@ -1415,3 +1415,7 @@ msgstr ""
 "Opdracht de opdrachtregel die moet worden uitgevoerd. Voor andere schema's "
 "is Opdracht de host of adres die moet worden geopend (bijv. {ip}, {url}, "
 "http://{ip}:8080/admin); Opdracht en Poort zijn optioneel."
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "Kon Spotify niet openen."

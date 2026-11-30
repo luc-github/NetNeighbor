@@ -1,5 +1,5 @@
-# File ssdp.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File ssdp.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Minimal live SSDP discovery (M-SEARCH + response parsing)."""
@@ -13,6 +13,7 @@ import json
 import logging
 from pathlib import Path
 import queue
+import re
 import select
 import socket
 import struct
@@ -44,6 +45,7 @@ _SSDP_SEARCH_ST: tuple[str, ...] = (
 _DEFAULT_TIMEOUT_SECONDS = 180
 _REFRESH_INTERVAL_SECONDS = 60
 _MAX_TIMEOUT_SECONDS = 3600
+_MAX_AGE_RE = re.compile(r"max-age\s*=\s*(\d+)", re.IGNORECASE)
 _RULES_PATH = Path(__file__).resolve().parent.parent / "config" / "ssdp_rules.json"
 _RX_FRAME_DELIMITER = ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>"
 _TX_FRAME_DELIMITER = "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<"
@@ -671,7 +673,9 @@ class SSDPDiscovery(BaseDiscovery):
                 break
 
     def _parse_headers(self, response: str) -> dict[str, str]:
-        lines = response.split("\r\n")
+        # splitlines(): some embedded firmwares end SSDP lines with a bare "\n"; splitting on
+        # "\r\n" only yielded no headers and the packet was silently dropped.
+        lines = response.splitlines()
         headers: dict[str, str] = {}
         for line in lines[1:]:
             if not line or ":" not in line:
@@ -878,13 +882,11 @@ class SSDPDiscovery(BaseDiscovery):
         cache_control = metadata.get("cache_control")
         max_age = None
         if isinstance(cache_control, str):
-            value = cache_control.strip().lower()
-            if "max-age=" in value:
-                try:
-                    max_age_text = value.split("max-age=", 1)[1].split(",", 1)[0].strip()
-                    max_age = int(max_age_text)
-                except ValueError:
-                    max_age = None
+            # UDA allows whitespace around '=' (Sonos sends "max-age = 1800"); missing it fell
+            # back to the 180 s default, so a few skipped M-SEARCH replies took the device offline.
+            match = _MAX_AGE_RE.search(cache_control)
+            if match:
+                max_age = int(match.group(1))
         if max_age is None or max_age <= 0:
             return _DEFAULT_TIMEOUT_SECONDS
         timeout = max_age * 2

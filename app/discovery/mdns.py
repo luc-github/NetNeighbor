@@ -1,5 +1,5 @@
-# File mdns.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File mdns.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """mDNS discovery using zeroconf service browsing."""
@@ -141,6 +141,7 @@ class MDNSDiscovery(BaseDiscovery):
         self._browsers_started: set[str] = set()
         self._listener = _MDNSListener(self)
         self._seen_by_service: dict[tuple[str, str], dict] = {}
+        self._txt_logged: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {}
         self._service_host_keys: dict[tuple[str, str], str] = {}
         self._host_last_endpoint: dict[str, tuple[str, int]] = {}
         self._host_sticky_ip: dict[str, tuple[str, float]] = {}
@@ -406,6 +407,30 @@ class MDNSDiscovery(BaseDiscovery):
             self._logger.exception("Failed to load mDNS type map from %s", _TYPE_MAP_PATH)
         return {}
 
+    def _log_txt_if_changed(self, key: tuple[str, str], payload: dict) -> None:
+        """INFO trace of a service's TXT records (original key spelling), only when they change.
+
+        Services re-announce often; logging every resolution would flood the log.
+        """
+        if not self._logger.isEnabledFor(logging.INFO):
+            return
+        metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+        services = metadata.get("services") if isinstance(metadata.get("services"), list) else []
+        svc = services[0] if services and isinstance(services[0], dict) else {}
+        records = svc.get("txt_records") if isinstance(svc.get("txt_records"), list) else []
+        snapshot = tuple((str(k), str(v)) for k, v in records)
+        if self._txt_logged.get(key) == snapshot:
+            return
+        self._txt_logged[key] = snapshot
+        rendered = "; ".join(f"{k}={v}" if v else k for k, v in snapshot) or "(none)"
+        self._logger.info(
+            "mDNS TXT %s ip=%s port=%s: %s",
+            key[1],
+            payload.get("ip"),
+            payload.get("port"),
+            rendered,
+        )
+
     def _on_service_change(self, zc, service_type: str, name: str, online: bool) -> None:
         if not self._running:
             return
@@ -433,6 +458,7 @@ class MDNSDiscovery(BaseDiscovery):
             return
         key = (service_type, name)
         self._seen_by_service[key] = payload
+        self._log_txt_if_changed(key, payload)
         host_key = self._host_key_for_payload(payload, service_type, name)
         self._service_host_keys[key] = host_key
         try:
@@ -975,10 +1001,13 @@ class MDNSDiscovery(BaseDiscovery):
                         continue
                     val = "" if raw_value is None else self._to_text(raw_value).strip()
                     pairs.append((key, val))
+        # RFC 6763 §6.4: TXT keys are case-insensitive (printers send "UUID=", others "uuid=").
+        # The lookup dict is lower-cased so every reader can use plain lower-case keys; the
+        # ordered record list keeps the original spelling for the details view.
         merged: dict[str, str] = {}
         for key, val in pairs:
             if key:
-                merged[key] = val
+                merged[key.lower()] = val
         return merged, pairs
 
     def _decode_properties(self, props) -> dict[str, str]:

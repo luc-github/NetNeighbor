@@ -1371,3 +1371,7 @@ msgid ""
 msgstr ""
 
 
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr ""

@@ -1,5 +1,5 @@
 # File double_click_open.py for NetNeighbor version 2.1.1
-# Internal version : 2.1.1 date: 2026-11-29 22:45
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Resolve LAN « Open » targets for double-click / Open menu (HTTP(S) from URLs and mDNS, then SMB → …)."""
@@ -21,9 +21,15 @@ _SMB = ("_smb._tcp", "_microsoft-ds._tcp")
 _FTP = ("_ftp._tcp",)
 _SSH = ("_ssh._tcp",)
 _TELNET = ("_telnet._tcp",)
+_SPOTIFY = ("_spotify-connect._tcp",)
 
-# Double-click priority order
-_DCLICK_SCHEME_ORDER = ("http", "smb", "ssh", "ftp", "sftp", "telnet")
+# Double-click priority order. Spotify comes last: it only wins the double-click when the
+# device has nothing else to open (a Sonos with no web UI, a phone or PC running Spotify).
+_DCLICK_SCHEME_ORDER = ("http", "smb", "ssh", "ftp", "sftp", "telnet", "spotify")
+
+# Spotify Connect is not a LAN endpoint: the detected target just opens the local Spotify app
+# (or the web player, see the ``localspotify:`` launch template) and the user picks the speaker.
+_SPOTIFY_URI = "spotify:"
 
 _SCHEME_LABELS: dict[str, str] = {
     "https": "HTTPS",
@@ -33,6 +39,7 @@ _SCHEME_LABELS: dict[str, str] = {
     "ssh": "SSH",
     "sftp": "SFTP",
     "telnet": "Telnet",
+    "spotify": "Spotify",
 }
 
 _SCHEME_DEFAULT_PORTS: dict[str, int] = {
@@ -279,6 +286,7 @@ def _disabled_schemes(device_cmds: list[dict]) -> frozenset[str]:
 _MDNS_NEEDLES = {
     "http": _HTTP, "https": _HTTPS,
     "smb": _SMB, "ftp": _FTP, "ssh": _SSH, "telnet": _TELNET,
+    "spotify": _SPOTIFY,
 }
 
 
@@ -289,6 +297,8 @@ def _detected_uri_for_scheme(
     host: str,
 ) -> str | None:
     """Return the auto-discovered URI for *scheme*, or None."""
+    if scheme == "spotify":
+        return _SPOTIFY_URI if _service_match(services, _SPOTIFY) is not None else None
     if scheme in ("http", "https"):
         https_u, http_u = _collect_https_http_urls(devices)
         if scheme == "https" and https_u:
@@ -338,7 +348,7 @@ def resolve_connect_target(
 ) -> str | None:
     """
     Return the best URI for double-click, following the priority:
-    http → smb → ssh → ftp → sftp → telnet
+    http → smb → ssh → ftp → sftp → telnet → spotify
     For each scheme: override > detected default > first additional.
     Falls back to legacy url_override, then computer→smb heuristic.
     """

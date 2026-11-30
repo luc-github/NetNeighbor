@@ -1387,3 +1387,7 @@ msgstr ""
 "依通訊協定覆寫或新增連線端點。預留位置: {ip}、{port}、{name}、{type}、{category}、{url}。若為 'custom' "
 "配置，命令是要執行的命令列。若為其他配置，命令是要開啟的主機或位址 (例如 "
 "{ip}、{url}、http://{ip}:8080/admin)；命令和連接埠為選用項。"
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "無法開啟 Spotify。"

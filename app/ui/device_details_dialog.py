@@ -1,5 +1,5 @@
 # File device_details_dialog.py for NetNeighbor version 2.1.1
-# Internal version : 2.1.1 date: 2026-11-29 22:45
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Device details dialog (Qt port of ``ui/device_details.py`` — core tabs)."""
@@ -49,7 +49,7 @@ from utils.details_payload import detail_field_value_visible
 from utils.device_details_view import DeviceDetailsViewModel
 
 
-_VALID_SCHEMES = ["http", "https", "smb", "ftp", "ssh", "sftp", "telnet", "custom"]
+_VALID_SCHEMES = ["http", "https", "smb", "ftp", "ssh", "sftp", "telnet", "spotify", "custom"]
 _VALID_MODES = ["override", "additional", "disabled"]
 
 

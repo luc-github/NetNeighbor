@@ -1417,3 +1417,7 @@ msgstr ""
 " 'custom' ist Befehl die auszuführende Befehlszeile. Bei anderen Schemata "
 "ist Befehl der Host oder die Adresse, die geöffnet werden soll (z. B. {ip}, "
 "{url}, http://{ip}:8080/admin); Befehl und Port sind optional."
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "Konnte Spotify nicht öffnen."

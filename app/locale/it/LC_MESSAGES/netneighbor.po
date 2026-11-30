@@ -1417,3 +1417,7 @@ msgstr ""
 "Comando è la riga di comando da eseguire. Per altri schemi, Comando è l'host"
 " o l'indirizzo da aprire (ad es. {ip}, {url}, http://{ip}:8080/admin); "
 "Comando e Porta sono facoltativi."
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "Impossibile aprire Spotify."

@@ -1,5 +1,5 @@
-# File preset_editors.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-05-19 00:00
+# File preset_editors.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-11-30 20:23
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Modal editors for Location presets, Type presets, and External applications."""
@@ -58,6 +58,7 @@ _SCHEME_ROWS: list[tuple[str, str]] = [
     ("ssh",    "SSH"),
     ("telnet", "Telnet"),
     ("sftp",   "SFTP"),
+    ("spotify", "Spotify"),
 ]
 
 

@@ -1387,3 +1387,7 @@ msgstr ""
 "按协议覆盖或添加连接端点。占位符：{ip}、{port}、{name}、{type}、{category}、{url}。对于 'custom' "
 "方案，命令为要运行的命令行。对于其他方案，命令为要打开的主机或地址（例如 "
 "{ip}、{url}、http://{ip}:8080/admin）；命令和端口为可选项。"
+
+#: ui/
+msgid "Could not open Spotify."
+msgstr "无法打开 Spotify。"

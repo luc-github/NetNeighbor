@@ -1,6 +1,6 @@
 # NetNeighbor — Implementation Roadmap
 
-Last updated: 2026-05-19
+Last updated: 2026-11-30
 
 This document tracks planned and completed improvements, grouped by theme.
 Each section lists the motivation, the files involved, the acceptance criteria,
@@ -280,6 +280,39 @@ cached devices at startup, and no visual distinction between "confirmed live" an
   disables the button with "Reset done — please restart".
   Translated in all 8 languages (fr, es, de, it, nl, ja, zh_CN, zh_TW).
 
+### G-2 Global enable/disable of "Open" protocols 💡
+
+- **Context:** "Open" targets are resolved per protocol (`http`, `https`, `smb`, `ftp`,
+  `ssh`, `sftp`, `telnet`, and since 2.1.1 `spotify` for `_spotify-connect._tcp`).
+  More application-style protocols of this kind are expected; not every user wants all of
+  them in the context menu or competing for the double-click.
+- **Today:** a protocol can only be hidden **per device** (Options tab, mode `disabled`).
+  There is no global switch.
+- **UI (agreed):** Preferences → **Applications** tab (`_build_applications_tab`,
+  `ui/preferences_dialog.py`; rows from `_SCHEME_ROWS`, `ui/preset_editors.py`):
+  - one checkbox in front of each protocol row, checked by default;
+  - unchecking it greys out (disables) the rest of that row — its command stays visible and
+    saved, just not editable;
+  - the protocol list becomes a scrollable table, so the tab keeps working as more
+    protocols/applications are added.
+  No other UI change is needed.
+- **Behaviour:** checked = protocol used,
+  unchecked = the protocol is hidden **everywhere**, i.e. nothing tied to it is shown:
+  auto-detected targets **and** per-device `override` / `additional` entries, in the
+  context menu "Open" entries and in double-click resolution.
+- **Hide, don't delete:** a globally disabled protocol only stops being displayed/used.
+  Per-device entries for it are kept in the preferences untouched, and come back as they
+  were when the protocol is re-enabled.
+- **Files (expected):** `ui/preset_editors.py` / `ui/preferences_dialog.py` (column + save),
+  `utils/ui_prefs.py` (persist e.g. `disabled_connect_schemes: list[str]`),
+  `utils/double_click_open.py` (skip globally disabled schemes in `resolve_connect_target`
+  and `resolve_all_connect_targets`, alongside the existing per-device `_disabled_schemes`),
+  `ui/main_window.py` (pass the setting through).
+- **Acceptance:** unchecking a protocol removes every entry of that protocol (auto-detected
+  and per-device override/additional) from every device's "Open" menu and from double-click
+  resolution, without modifying or deleting any per-device setting; re-checking restores
+  everything as before. Default: all protocols checked (no behaviour change).
+
 *Ideas (not yet scheduled):*
 
 - Context menu "Open" submenu: keyboard navigation improvement
@@ -496,7 +529,7 @@ I-5 should only be wired once I-2 and I-3 produce verified artifacts.
 Themes A–D  ✅  Done
 Theme E     ✅  Device lifetime (E-1 → E-5)
 Theme F     💡  Future — discovery enhancements
-Theme G     ✅  G-1 (reset app data) + ideas not yet scheduled
+Theme G     ✅  G-1 (reset app data)  💡 G-2 (global protocol filter) + ideas not yet scheduled
 Theme H     ✅  Translation review (H-1 → H-3) — 74 strings, 8 languages
 Theme I     🔄  Packaging — I-0 ✅  I-1 ✅  I-1b ✅  I-3 ✅  I-2 📋 (Linux .deb)  I-4/I-5 💡
 ```
