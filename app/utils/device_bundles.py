@@ -257,6 +257,13 @@ def choose_bundle_primary(bundle: DeviceBundle, information_precedence: Sequence
     if len(candidates) == 1:
         return candidates[0]
 
+    # "unknown" is an absence of classification, not a verdict (cf. DiscoveryManager): a row that
+    # cannot classify the host (e.g. an mDNS _spotify-connect ad from a PC) must not outrank a
+    # lower-precedence row that knows the type (WSD/NMB "computer").
+    classified = [d for d in candidates if (d.type or "unknown").strip().lower() != "unknown"]
+    if classified:
+        candidates = classified
+
     def _sort_key(d: Device) -> tuple[int, int]:
         src = (d.source or "").strip().lower()
         return (
@@ -267,7 +274,7 @@ def choose_bundle_primary(bundle: DeviceBundle, information_precedence: Sequence
     ordered = sorted(candidates, key=_sort_key)
     top = ordered[0]
 
-    if bundle.nmb_device is not None and not weak_bundle_display_name(bundle.nmb_device):
+    if bundle.nmb_device is not None and bundle.nmb_device in candidates and not weak_bundle_display_name(bundle.nmb_device):
         if top.source in {"wsd", "wsdd"} and weak_bundle_display_name(top):
             return bundle.nmb_device
 

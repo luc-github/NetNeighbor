@@ -57,3 +57,4 @@ dist/appimage-build/
 
 # Claude Code local config (not for the repo)
 .claude/
+tmp/
