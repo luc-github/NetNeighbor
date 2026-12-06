@@ -61,6 +61,11 @@ disconnected adapters. Two consequences the pipeline must absorb:
   Fix: `choose_best_address()` ranks candidates (routable LAN IPv4 → virtual-switch IPv4 →
   routable IPv6 → link-local) with a deterministic tie-break, both when building a
   per-service payload and across rows when aggregating a host.
+  WSL / Hyper-V `vEthernet` switches get a **random** `172.16.0.0/12` subnet at each boot
+  (e.g. `172.18.176.1`), so no fixed subnet list catches them, and a byte-order tie-break
+  made `172.x` beat the real `192.168.1.x` LAN address. So any address of the local
+  machine other than its default-route address also ranks as virtual, and among equal
+  ranks an address in the default-route `/24` wins.
 - **Partial record sets.** Ranking alone is not enough: a zeroconf resolution can
   momentarily surface *only* the APIPA A record, so the "best" of that set is still
   link-local. Each such flap retired the LAN endpoint (offline) — and since offline

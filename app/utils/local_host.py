@@ -1,5 +1,5 @@
-# File local_host.py for NetNeighbor version 2.0.0
-# Internal version : 2.0.0 date: 2026-07-18 00:00
+# File local_host.py for NetNeighbor version 2.1.1
+# Internal version : 2.1.1 date: 2026-12-06 17:37
 # Owner: Luc LEBOSSE all copyrights
 # License: LGPL3
 """Local machine addresses: enumerate them and rank candidate IPs for multi-homed hosts.
@@ -39,13 +39,20 @@ VIRTUAL_HOST_SUBNETS: tuple[ipaddress.IPv4Network, ...] = (
 )
 
 _LOCAL_IP_CACHE_TTL_S = 60.0
-_local_ip_cache: tuple[float, frozenset[str]] | None = None
+# (timestamp, all local IPs, default-route IPv4 or "")
+_local_ip_cache: tuple[float, frozenset[str], str] | None = None
 _local_ip_lock = threading.Lock()
 
 
 def address_preference_rank(ip_s: str) -> int:
     """Lower is better. Routable LAN IPv4 first, virtual-switch IPv4 next, then routable
-    IPv6, then link-local (APIPA / fe80), loopback and garbage last."""
+    IPv6, then link-local (APIPA / fe80), loopback and garbage last.
+
+    "Virtual" also covers any address of THIS machine that is not its default-route
+    address: WSL / Hyper-V "vEthernet" switches get a random 172.16.0.0/12 subnet at
+    each boot (e.g. 172.18.176.1), so no fixed subnet list can catch them, but they are
+    by definition local adapters that are not the LAN interface.
+    """
     try:
         addr = ipaddress.ip_address(str(ip_s).strip().strip("[]"))
     except ValueError:
@@ -57,10 +64,33 @@ def address_preference_rank(ip_s: str) -> int:
             return 4
         if any(addr in net for net in VIRTUAL_HOST_SUBNETS):
             return 1
+        if _is_secondary_local_ipv4(addr):
+            return 1
         return 0
     if addr.is_link_local:
         return 5
     return 2
+
+
+def _is_secondary_local_ipv4(addr: ipaddress.IPv4Address) -> bool:
+    """True for an IPv4 of this machine other than its default-route (LAN) address."""
+    primary = primary_local_ipv4()
+    if not primary:
+        return False
+    text = addr.compressed
+    return text != primary and text in local_ip_addresses()
+
+
+def _same_subnet_as_primary(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Tie-break helper: address in the /24 of the default-route address (netmask is not
+    available without extra dependencies; /24 matches home LANs and only orders equal ranks)."""
+    primary = primary_local_ipv4()
+    if not primary or not isinstance(addr, ipaddress.IPv4Address):
+        return False
+    try:
+        return addr in ipaddress.ip_network(f"{primary}/24", strict=False)
+    except ValueError:
+        return False
 
 
 def choose_best_address(addresses: list[str]) -> str:
@@ -71,7 +101,7 @@ def choose_best_address(addresses: list[str]) -> str:
     resolutions — each flap materialising as a distinct device row. Ranking + a full
     sort keeps the choice identical for any permutation of the same address set.
     """
-    candidates: list[tuple[int, bytes, str]] = []
+    candidates: list[tuple[int, int, bytes, str]] = []
     for value in addresses:
         text = str(value).strip()
         if not text:
@@ -80,31 +110,49 @@ def choose_best_address(addresses: list[str]) -> str:
         if rank >= 8:
             continue
         try:
-            sort_key = ipaddress.ip_address(text.strip("[]")).packed
+            addr = ipaddress.ip_address(text.strip("[]"))
+            sort_key = addr.packed
+            off_subnet = 0 if _same_subnet_as_primary(addr) else 1
         except ValueError:
             sort_key = text.encode()
-        candidates.append((rank, sort_key, text))
+            off_subnet = 1
+        candidates.append((rank, off_subnet, sort_key, text))
     if not candidates:
         return ""
-    candidates.sort(key=lambda item: (item[0], item[1]))
-    return candidates[0][2]
+    candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+    return candidates[0][3]
+
+
+def primary_local_ipv4() -> str:
+    """This machine's default-route IPv4 (the LAN interface), or "" when offline."""
+    _refresh_local_ips()
+    cache = _local_ip_cache
+    return cache[2] if cache is not None else ""
 
 
 def local_ip_addresses() -> frozenset[str]:
     """This machine's non-loopback IP addresses (cached; DHCP renewals refresh within a minute)."""
+    _refresh_local_ips()
+    cache = _local_ip_cache
+    return cache[1] if cache is not None else frozenset()
+
+
+def _refresh_local_ips() -> None:
     global _local_ip_cache
     now = time.monotonic()
     with _local_ip_lock:
         if _local_ip_cache is not None and now - _local_ip_cache[0] <= _LOCAL_IP_CACHE_TTL_S:
-            return _local_ip_cache[1]
+            return
     found: set[str] = set()
+    primary = ""
     try:
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             probe.connect(("203.0.113.1", 9))
             ip = probe.getsockname()[0]
-            if ip:
+            if ip and ip != "0.0.0.0":
                 found.add(ip)
+                primary = ip
         finally:
             probe.close()
     except OSError:
@@ -127,8 +175,7 @@ def local_ip_addresses() -> frozenset[str]:
         normalized.add(addr.compressed)
     result = frozenset(normalized)
     with _local_ip_lock:
-        _local_ip_cache = (now, result)
-    return result
+        _local_ip_cache = (now, result, primary)
 
 
 def is_local_host_ip(ip_s: str) -> bool:
