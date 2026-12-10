@@ -1,6 +1,6 @@
 # NetNeighbor — Implementation Roadmap
 
-Last updated: 2026-11-30
+Last updated: 2026-12-10
 
 This document tracks planned and completed improvements, grouped by theme.
 Each section lists the motivation, the files involved, the acceptance criteria,
@@ -484,6 +484,40 @@ that applies to all future `subprocess` calls on Windows code paths.
 - macOS: `macos-latest` runner → `.app` + `.dmg` (untested by owner).
 - Upload artifacts to GitHub Releases automatically.
 
+### I-6 Flatpak packaging 📋
+
+- **Context:** Flatpak is gaining popularity as the default app format on several
+  Linux distributions. A Flatpak package would complement the existing
+  `.tar.gz` / `.deb` / `.AppImage` artifacts. The work is a translation of the
+  existing macOS PyInstaller knowledge (`packaging/macos/build_app.sh`) into a
+  Flatpak manifest — include/exclude decisions (Qt module list, icon trimming,
+  `.po`→`.mo` compilation) are already made.
+- **Files (expected):** `packaging/linux/flatpak/io.esp3d.netneighbor.yml` (manifest),
+  pip dependency manifests generated with `flatpak-pip-generator`, `.github/workflows/release.yml`
+  (new job), `packaging/linux/io.esp3d.netneighbor.metainfo.xml` (add `<screenshots>`
+  — required for Flathub submission).
+- **Change:**
+  - Runtime `org.kde.Platform` 6.x + SDK (provides Qt6).
+  - Dependencies via `flatpak-pip-generator`: `PySide6-Essentials` (NOT full
+    PySide6 — the macOS `--exclude-module` list proves the addons are unused),
+    `zeroconf`, `WSDiscovery`.
+  - PyInstaller is NOT used — the Flatpak runtime replaces the bundler.
+  - `finish-args`: `--share=network` (SSDP/mDNS/WS-Discovery/NetBIOS all need the
+    host network namespace), `--socket=fallback-x11`, `--socket=wayland`,
+    `--share=ipc`, `--device=dri`.
+  - Known trade-off: the PySide6 wheel bundles its own Qt libs, duplicating those
+    in the KDE runtime (~2× app size). Optional later optimization: strip the
+    bundled Qt libs from the wheel.
+- **Build environment:** `flatpak-builder` runs on Linux only — locally via WSL2,
+  in CI via the existing `ubuntu-latest` runner.
+- **Distribution options:**
+  - Flathub: PR to `flathub/flathub`, requires `<screenshots>` in AppStream
+    metadata (currently missing).
+  - Self-hosted repo: `flatpak build-update-repo` + static HTTP hosting, no review.
+- **Acceptance:** `flatpak-builder` produces a working single-file bundle; on the
+  same LAN, the Flatpak discovers the same devices and shows the same tray
+  behaviour as the AppImage build.
+
 ---
 
 ## Implementation order (Theme E)
@@ -520,6 +554,7 @@ I-1 (audit scripts)  →  I-2 (Linux, tested)
 I-1 is a prerequisite for all platform builds. I-2 and I-3 can proceed in parallel
 once I-1 is done. I-4 is low priority until a macOS test machine is available.
 I-5 should only be wired once I-2 and I-3 produce verified artifacts.
+I-6 (Flatpak) targets the next release and reuses the CI Linux runner added by I-5.
 
 ---
 
@@ -531,7 +566,7 @@ Theme E     ✅  Device lifetime (E-1 → E-5)
 Theme F     💡  Future — discovery enhancements
 Theme G     ✅  G-1 (reset app data)  💡 G-2 (global protocol filter) + ideas not yet scheduled
 Theme H     ✅  Translation review (H-1 → H-3) — 74 strings, 8 languages
-Theme I     🔄  Packaging — I-0 ✅  I-1 ✅  I-1b ✅  I-3 ✅  I-2 📋 (Linux .deb)  I-4/I-5 💡
+Theme I     🔄  Packaging — I-0 ✅  I-1 ✅  I-1b ✅  I-3 ✅  I-2 📋 (Linux .deb)  I-6 📋 (Flatpak)  I-4/I-5 💡
 ```
 
 > **Windows maintainers:** read the ⚠️ CRITICAL section in I-3 and `docs/operations/PACKAGING.md`
